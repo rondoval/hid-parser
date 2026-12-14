@@ -1,0 +1,5 @@
+specs/
+tests/.host/
+__pycache__/
+.pytest_cache/
+*.o
