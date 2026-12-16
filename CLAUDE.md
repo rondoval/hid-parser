@@ -23,7 +23,7 @@ how it is used; `include/hid/parser.h` is the interface.
   `# SPDX-License-Identifier: MPL-2.0` elsewhere.
 - **The library calls nothing and owns nothing.** No operating-system or libc call, no
   allocation, no writable global data: it links into a ROM module. The caller gives it all
-  memory. No assignment of a large structure (GCC turns it into `memcpy()`): `nm -u` below tells.
+  memory. No assignment of a large structure (GCC turns it into `memcpy()`): `tests/target.sh` tells.
 - **Either byte order.** Descriptors and reports are read and written octet by octet; no
   casts between pointer types to read numbers.
 - **Never trust the device.** Every index into the descriptor, a report or the caller's
@@ -52,23 +52,10 @@ tests/run.sh              # builds for the host with sanitizers and runs every t
 ```
 
 There is no build of its own for the Amiga: the projects that use the library compile it.
-After editing C, run `tests/run.sh` (it compiles with the warning flags and `-Werror`) and
-compile once for the target in the build container, object files only, into a scratch
-directory:
-
-```sh
-docker run --rm -v "$PWD:/work:ro" -v "$SCRATCH:/out" -u "$(id -u):$(id -g)" \
-    ghcr.io/rondoval/amiga-build-container:gcc-v16.2 sh -c '
-    for f in /work/src/*.c; do
-        /opt/m68k-amigaos/bin/m68k-amigaos-gcc -m68040 -std=gnu23 -ffreestanding -O2 \
-            -Wall -Wextra -Werror -Wconversion -Wsign-conversion -Wshadow \
-            -Wmissing-prototypes -Wstrict-prototypes \
-            -I/work/include -c $f -o /out/$(basename $f .c).o || exit 1
-    done
-    /opt/m68k-amigaos/bin/m68k-amigaos-nm -u /out/*.o'
-```
-
-`nm -u` must list only the library's own `_hid_` names.
+After editing C, run `tests/run.sh` (it compiles with the warning flags and `-Werror`), then
+`tests/target.sh`: it compiles the sources for the 68020, 68040 and 68060 in the build
+container, object files only, and fails when `nm -u` lists a name that is not one of the
+library's own `_hid_` names. GitHub Actions runs both on every push (`.github/workflows/build.yml`).
 
 ## Tests
 

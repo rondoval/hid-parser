@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  # The whole test suite: the library and its host program built for this machine with
+  # the address and undefined-behaviour sanitizers, and the code gates (tests/test_gates.py;
+  # lizard is what the complexity gate needs).
+  host-tests:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The sources are gnu23, which GCC knows by that name from version 14 on.
+      - name: Install GCC 14 and the test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-14
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100
+          python3 -m pip install --break-system-packages pytest lizard
+
+      - name: Run the tests
+        run: tests/run.sh --junitxml=test-results.xml
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results.xml
+          if-no-files-found: warn
+
+  # The library compiled for the Amiga (68020, 68040, 68060) with the warnings as errors,
+  # and the check that it calls nothing outside itself.
+  target:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Compile for m68k and check for outside references
+        run: tests/target.sh

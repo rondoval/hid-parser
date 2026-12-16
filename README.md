@@ -132,6 +132,7 @@ the tests' names.
 ```sh
 tests/run.sh               # needs gcc, python3 and pytest; pip install lizard for the complexity gate
 tests/run.sh -k keyboard   # pytest options pass through
+tests/target.sh            # needs docker: compiles for m68k and checks that the library calls nothing
 ```
 
 The tests build the library and `tests/hid_host.c` for this machine with the address and
