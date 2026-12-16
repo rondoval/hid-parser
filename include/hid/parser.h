@@ -184,30 +184,141 @@ struct HidReportData
     UBYTE        id;     /* the report ID, 0 when the descriptor uses none */
 };
 
+/*
+ * The functions. Each is described in full where it is defined (src/); the
+ * comments here say what a caller needs to pick the right one.
+ */
+
 /* The descriptor. */
+
+/*
+ * How large the tables for a descriptor must be. Call it first, give
+ * hid_parse() tables of the sizes it puts into @needed. Returns HID_OK, or
+ * what is wrong with the descriptor; @needed is then all 0.
+ */
 enum HidError hid_measure(const UBYTE *descriptor, ULONG length, struct HidCounts *needed);
+
+/*
+ * Parse a report descriptor into the tables of @storage. @parsed points
+ * into those tables, so they must stay as long as it is used; the
+ * descriptor itself is not needed afterwards. Returns HID_OK; what is
+ * wrong with the descriptor; or HID_ERROR_NO_ROOM when a table is too
+ * small. After an error @parsed has no entries.
+ */
 enum HidError hid_parse(const UBYTE *descriptor, ULONG length, const struct HidStorage *storage,
                         struct HidDescriptor *parsed);
 
 /* Finding things in a parsed descriptor. */
+
+/*
+ * The report of a kind (Input, Output, Feature) and a report ID; the ID is
+ * 0 when the descriptor uses none. NULL when there is no such report.
+ */
 const struct HidReport *hid_find_report(const struct HidDescriptor *parsed, enum HidReportKind kind, UBYTE id);
+
+/*
+ * How many octets stand before a report's data when it is transferred: 1
+ * when the device's reports start with their report ID, 0 when not.
+ */
 ULONG hid_report_prefix(const struct HidDescriptor *parsed);
+
+/*
+ * The length of a report in octets as it is transferred, its ID octet
+ * included when the descriptor uses report IDs: the size of the buffer to
+ * receive or send it. 0 when there is no such report.
+ */
 ULONG hid_report_length(const struct HidDescriptor *parsed, enum HidReportKind kind, UBYTE id);
+
+/*
+ * How many usages a field lists. This can be more or fewer than the field
+ * has elements.
+ */
 ULONG hid_field_usage_count(const struct HidDescriptor *parsed, const struct HidField *field);
+
+/*
+ * The usage at place @index (from 0) of a field's list. For an array
+ * field it is the usage an element selects with the value @index + the
+ * logical minimum. HID_USAGE_NONE when the field lists fewer.
+ */
 ULONG hid_field_usage(const struct HidDescriptor *parsed, const struct HidField *field, ULONG index);
+
+/*
+ * What element @element (from 0) of a variable field is for. When the
+ * field lists fewer usages than it has elements, the last usage stands for
+ * all the elements left. HID_USAGE_NONE when the field has no such element.
+ */
 ULONG hid_element_usage(const struct HidDescriptor *parsed, const struct HidField *field, ULONG element);
+
+/*
+ * The next field of a kind that lists a usage: "where is Caps Lock among
+ * the output fields". @after is NULL for the first such field, or the
+ * field returned before to go on to the next. @index, which may be NULL,
+ * gets the usage's place in the field: the element that carries it in a
+ * variable field; the value that selects it, less the logical minimum, in
+ * an array field. NULL when no further field lists the usage.
+ */
 const struct HidField *hid_find_usage(const struct HidDescriptor *parsed, enum HidReportKind kind, ULONG usage,
                                       const struct HidField *after, ULONG *index);
+
+/*
+ * The top-level collection a field is in. Its usage says what the field
+ * belongs to: a keyboard, a mouse, consumer controls. NULL when the field
+ * is in no collection.
+ */
 const struct HidCollection *hid_field_application(const struct HidDescriptor *parsed, const struct HidField *field);
 
 /* Reports. Every data and length below is a report's data, without the report ID. */
+
+/*
+ * Take a received report, as transferred, apart into its report ID and its
+ * data; @split points into @report. A transport that hands over the ID
+ * apart from the data does not need this. FALSE when the report is too
+ * short to hold its ID.
+ */
 BOOL hid_report_split(const struct HidDescriptor *parsed, const UBYTE *report, ULONG length,
                       struct HidReportData *split);
+
+/*
+ * Start a report to send in @report: its ID octet, when the descriptor
+ * uses report IDs, and all zeroes behind it. The data that
+ * hid_set_value() takes starts hid_report_prefix() octets into the buffer
+ * and is that much shorter. Returns the report's length in octets as it is
+ * transferred; 0 when there is no such report or @capacity is too small.
+ */
 ULONG hid_report_start(const struct HidDescriptor *parsed, enum HidReportKind kind, UBYTE id, UBYTE *report,
                        ULONG capacity);
+
+/*
+ * Read element @element (from 0) of a field from a report's data. The
+ * report must be of the field's kind and ID: the function cannot tell.
+ * The value is signed when the field's logical minimum is negative and
+ * unsigned when not; an unsigned one of 32 bits is to be read through a
+ * ULONG. FALSE when the field has no such element or the data is too short.
+ */
 BOOL hid_get_value(const struct HidField *field, ULONG element, const UBYTE *data, ULONG length, LONG *value);
+
+/*
+ * Write element @element (from 0) of a field into a report's data. Only
+ * the element's own bits change; the bits of @value that do not fit it are
+ * dropped. FALSE when the field has no such element or the data is too
+ * short.
+ */
 BOOL hid_set_value(const struct HidField *field, ULONG element, LONG value, UBYTE *data, ULONG length);
+
+/*
+ * Whether a value hid_get_value() gave is within the field's logical
+ * extents. One outside them means "no control" in an array field and "no
+ * value" in a variable field with HID_FIELD_NULL_STATE.
+ */
 BOOL hid_in_range(const struct HidField *field, LONG value);
+
+/*
+ * Which usage element @element (from 0) of an array field selects in a
+ * report: the key that is down, for a keyboard's key array.
+ * HID_USAGE_NONE when it selects none (a value outside the logical
+ * extents or beyond the field's usages), the field is a variable one, it
+ * has no such element, or the data is too short.
+ */
 ULONG hid_get_array_usage(const struct HidDescriptor *parsed, const struct HidField *field, ULONG element,
                           const UBYTE *data, ULONG length);
 
